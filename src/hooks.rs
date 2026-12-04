@@ -4,7 +4,6 @@ use std::{fs, io};
 use crate::config::Config;
 use crate::git::GitRepo;
 /// //! Hook shim generation, installation and removal.
-
 use crate::tasks::io_error;
 use crate::tasks::io_error;
 

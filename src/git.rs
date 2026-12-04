@@ -2,7 +2,6 @@ use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 /// //! Git plumbing: staged files, stashing, patches and config keys.
-
 use std::process::{Command, Output, Stdio};
 use std::process::{Command, Output, Stdio};
 

@@ -61,11 +61,8 @@ pub trait Executor: Send + Sync {
     fn execute(&self, command: &TaskCommand) -> CommandResult;
 }
 
-/// #[derive(Clone, Copy, Debug, Default)]
-/// The real executor spawning system processes.
-pub struct ProcessExecutor {
 #[derive(Clone, Copy, Debug, Default)]
-/// Spawns task commands (test-double friendly).
+/// The real executor spawning system processes.
 pub struct ProcessExecutor {
     /// Whether colored output is enabled.
     pub color: bool,
