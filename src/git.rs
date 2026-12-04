@@ -3,7 +3,6 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 /// //! Git plumbing: staged files, stashing, patches and config keys.
 use std::process::{Command, Output, Stdio};
-use std::process::{Command, Output, Stdio};
 
 /// The message of the automatic backup stash.
 pub const STASH_MESSAGE: &str = "hooks-guru automatic backup";
