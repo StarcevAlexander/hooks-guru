@@ -7,47 +7,68 @@ use crate::git::{GitError, GitRepo, StagedFile};
 use crate::glob::Glob;
 use crate::tasks::{self, CommandResult, Executor, TaskCommand};
 
+/// How a pipeline step ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepStatus {
+    /// Completed successfully.
     Done,
+    /// Not needed or disabled.
     Skipped,
+    /// Failed.
     Failed,
 }
 
+/// One named pipeline step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
+    /// The step title.
     pub title: String,
+    /// How it ended.
     pub status: StepStatus,
 }
 
+/// The result of one task command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskReport {
+    /// The glob that selected the files.
     pub pattern: Option<String>,
+    /// The executed command.
     pub command: TaskCommand,
+    /// How many files were passed.
     pub files: usize,
+    /// The spawn outcome.
     pub result: CommandResult,
+    /// The wall time.
     pub duration: Duration,
 }
 
 impl TaskReport {
+    /// Whether the task passed.
     pub fn success(&self) -> bool {
         self.result.success()
     }
 }
 
+/// The full report of one hook run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunReport {
+    /// The hook name.
     pub hook: String,
+    /// The pipeline steps.
     pub steps: Vec<Step>,
+    /// The executed tasks.
     pub tasks: Vec<TaskReport>,
+    /// A fatal error message.
     pub error: Option<String>,
 }
 
 impl RunReport {
+    /// Whether the whole run passed.
     pub fn ok(&self) -> bool {
         self.error.is_none()
     }
 
+    /// Renders the report for the terminal.
     pub fn render(&self, verbose: bool) -> String {
         let mut lines: Vec<String> = self
             .steps
@@ -109,6 +130,7 @@ struct Planned {
     sources: Vec<PathBuf>,
 }
 
+/// Runs the full pipeline for a hook: stash, match, execute, restore.
 pub fn run_hook(
     repo: &GitRepo,
     hook: &str,
@@ -418,6 +440,7 @@ fn plan(
         .collect()
 }
 
+/// A path relative to the base directory.
 pub fn relative_to(target: &Path, base: &Path) -> String {
     let target_parts: Vec<Component> = target.components().collect();
     let base_parts: Vec<Component> = base.components().collect();

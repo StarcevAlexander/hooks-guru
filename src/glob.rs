@@ -102,6 +102,10 @@ impl Class {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Glob matching knobs.
+/// pub struct GlobOptions {
+    /// Match the pattern against the file name only.
+    pub match_base: bool,
 pub struct GlobOptions {
     pub match_base: bool,
 }
@@ -113,8 +117,11 @@ impl Default for GlobOptions {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// A malformed pattern.
 pub struct GlobError {
+    /// The offending pattern.
     pub pattern: String,
+    /// The parse failure reason.
     pub message: &'static str,
 }
 
@@ -131,6 +138,7 @@ impl fmt::Display for GlobError {
 impl std::error::Error for GlobError {}
 
 #[derive(Clone, Debug)]
+/// A compiled pattern.
 pub struct Glob {
     alternatives: Vec<Vec<Node>>,
     literal: String,
@@ -146,6 +154,7 @@ const UNCLOSED_BRACE: &str = "Missing closing: \"}\" - use \"\\\\}\" to match li
 const EMPTY: &str = "pattern is empty";
 
 impl Glob {
+    /// Compiles with default options.
     pub fn new(pattern: &str) -> Result<Self, GlobError> {
         Self::compile(
             pattern,
@@ -155,6 +164,7 @@ impl Glob {
         )
     }
 
+    /// Compiles with explicit options.
     pub fn compile(pattern: &str, options: GlobOptions) -> Result<Self, GlobError> {
         let error = |message| GlobError {
             pattern: pattern.to_string(),
@@ -185,6 +195,7 @@ impl Glob {
         })
     }
 
+    /// Whether the path matches.
     pub fn is_match(&self, path: &str) -> bool {
         let normalized = path.replace('\\', "/");
         let subject = if self.match_base {
@@ -657,6 +668,7 @@ fn repeat(
         })
 }
 
+/// One-shot pattern match.
 pub fn is_match(pattern: &str, path: &str) -> bool {
     Glob::new(pattern).is_ok_and(|glob| glob.is_match(path))
 }

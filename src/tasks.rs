@@ -4,10 +4,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+/// A resolved command ready to spawn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskCommand {
+    /// The executable.
     pub program: String,
+    /// The arguments.
     pub args: Vec<String>,
+    /// The working directory.
     pub cwd: PathBuf,
 }
 
@@ -21,18 +25,24 @@ impl fmt::Display for TaskCommand {
     }
 }
 
+/// The outcome of one spawned command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandResult {
+    /// The exit code, if it ran.
     pub code: Option<i32>,
+    /// Why the process could not start.
     pub spawn_error: Option<String>,
+    /// Combined stdout and stderr.
     pub output: String,
 }
 
 impl CommandResult {
+    /// Whether the command succeeded.
     pub fn success(&self) -> bool {
         self.spawn_error.is_none() && self.code == Some(0)
     }
 
+    /// The failure text, if any.
     pub fn failure(&self) -> Option<String> {
         if let Some(error) = &self.spawn_error {
             return Some(format!("did not start: {error}"));
@@ -45,12 +55,19 @@ impl CommandResult {
     }
 }
 
+/// Abstraction over process spawning.
 pub trait Executor: Send + Sync {
+    /// Runs one command.
     fn execute(&self, command: &TaskCommand) -> CommandResult;
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+/// #[derive(Clone, Copy, Debug, Default)]
+/// The real executor spawning system processes.
 pub struct ProcessExecutor {
+#[derive(Clone, Copy, Debug, Default)]
+/// Spawns task commands (test-double friendly).
+pub struct ProcessExecutor {
+    /// Whether colored output is enabled.
     pub color: bool,
 }
 
@@ -95,6 +112,7 @@ fn closing_quote(chars: &[char], from: usize, quote: char) -> Option<usize> {
     (from..chars.len()).find(|index| chars[*index] == quote)
 }
 
+/// Splits a command into program and arguments.
 pub fn parse_command(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut parts = Vec::new();
@@ -136,6 +154,7 @@ pub fn parse_command(command: &str) -> Vec<String> {
     parts
 }
 
+/// Builds the command with file arguments appended.
 pub fn task_command(command: &str, files: &[String], cwd: &Path) -> TaskCommand {
     let mut parts = parse_command(command).into_iter();
     let program = parts.next().unwrap_or_default();
@@ -148,6 +167,7 @@ pub fn task_command(command: &str, files: &[String], cwd: &Path) -> TaskCommand 
     }
 }
 
+/// The platform command-line length cap.
 pub fn default_max_arg_length() -> usize {
     if cfg!(target_os = "macos") {
         262_144
@@ -158,6 +178,7 @@ pub fn default_max_arg_length() -> usize {
     }
 }
 
+/// Splits files into chunks fitting the length cap.
 pub fn chunk_files(files: Vec<String>, max_arg_length: Option<usize>) -> Vec<Vec<String>> {
     if files.is_empty() {
         return Vec::new();
@@ -177,6 +198,7 @@ pub fn chunk_files(files: Vec<String>, max_arg_length: Option<usize>) -> Vec<Vec
     chunks
 }
 
+/// Substitutes hook args into a command template.
 pub fn substitute_hook_args(command: &str, args: &[String]) -> TaskCommand {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut program = String::new();
@@ -196,6 +218,7 @@ pub fn substitute_hook_args(command: &str, args: &[String]) -> TaskCommand {
 }
 
 #[cfg(windows)]
+/// Resolves a program name to a path.
 pub fn resolve_program(program: &str, cwd: &Path) -> PathBuf {
     let candidate = Path::new(program);
     if program.is_empty()
@@ -227,10 +250,12 @@ pub fn resolve_program(program: &str, _cwd: &Path) -> PathBuf {
     PathBuf::from(program)
 }
 
+/// Wraps a message into an io::Error.
 pub fn io_error(error: impl fmt::Display) -> io::Error {
     io::Error::other(error.to_string())
 }
 
+/// Humanizes a duration for reports.
 pub fn format_duration(duration: Duration) -> String {
     let millis = duration.as_millis();
     if millis < 1_000 {

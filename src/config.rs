@@ -7,22 +7,31 @@ use toml::Table;
 
 use crate::glob::Glob;
 
+/// Config file names searched upward.
 pub const CONFIG_FILES: [&str; 3] = ["hooks-guru.toml", ".hooks-guru.toml", ".githooks.toml"];
+/// The package.json section key.
 pub const TOOL_SECTION: &str = "hooks-guru";
 
+/// The parsed hooks-guru configuration.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Config {
     #[serde(flatten)]
+    /// Hook name to hook definition.
     pub hooks: BTreeMap<String, Hook>,
 }
 
+/// One git hook: commands and glob tasks.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct Hook {
+    /// Commands run for every staged file set.
+    /// The commands to run on matches.
     pub commands: Vec<String>,
     #[serde(flatten)]
+    /// Glob patterns mapped to commands.
     pub tasks: Table,
+    /// Behavior switches.
     pub options: HookOptions,
 }
 
@@ -36,16 +45,25 @@ impl Default for Hook {
     }
 }
 
+/// lint-staged-style hook options.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HookOptions {
+    /// Whether tasks run concurrently.
     pub concurrent: bool,
+    /// Whether file paths are passed relative to cwd.
     pub relative: bool,
+    /// Whether unstaged changes are stashed during the run.
     pub stash: bool,
+    /// Whether an empty commit result is allowed.
     pub allow_empty: bool,
+    /// Whether partially staged files are hidden.
     pub hide_partially_staged: bool,
+    /// The command-line length cap for chunking.
     pub max_arg_length: Option<usize>,
+    /// A custom diff ref.
     pub diff: Option<String>,
+    /// The git diff-filter letters.
     pub diff_filter: String,
 }
 
@@ -64,14 +82,21 @@ impl Default for HookOptions {
     }
 }
 
+/// A glob pattern with its commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskGroup {
+    /// The file pattern.
+    ///     pub pattern: String,
+    /// The commands to run on matches.
+    pub commands: Vec<String>,
     pub pattern: String,
     pub commands: Vec<String>,
 }
 
+/// A configuration failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigError {
+    /// The explanation.
     pub message: String,
 }
 
@@ -92,6 +117,7 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl Config {
+    /// Parses TOML text.
     pub fn parse(input: &str) -> Result<Self, ConfigError> {
         let config: Config = toml::from_str(input)
             .map_err(|error| ConfigError::new(format!("invalid TOML: {error}")))?;
@@ -99,11 +125,13 @@ impl Config {
         Ok(config)
     }
 
+    /// Extracts config from a package.json manifest.
     pub fn from_manifest(manifest: &str) -> Result<Self, ConfigError> {
         manifest_section(manifest)?
             .ok_or_else(|| ConfigError::new(format!("no [tool.{TOOL_SECTION}] section")))
     }
 
+    /// Loads and parses a config file.
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let input = std::fs::read_to_string(path)
             .map_err(|error| ConfigError::new(format!("{}: {error}", path.display())))?;
@@ -111,6 +139,7 @@ impl Config {
             .map_err(|error| ConfigError::new(format!("{}: {error}", path.display())))
     }
 
+    /// Searches upward for a config file.
     pub fn discover(cwd: &Path) -> Result<Option<(PathBuf, Self)>, ConfigError> {
         let mut current = Some(cwd);
         while let Some(dir) = current {
@@ -131,6 +160,7 @@ impl Config {
         Ok(None)
     }
 
+    /// Checks hook names and task shapes.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.hooks.is_empty() {
             return Err(ConfigError::new("no hooks are configured"));
@@ -194,6 +224,7 @@ impl Config {
 }
 
 impl Hook {
+    /// Flattens hook tasks into pattern/command groups.
     pub fn task_groups(&self) -> Vec<TaskGroup> {
         self.tasks
             .iter()
@@ -207,6 +238,7 @@ impl Hook {
     }
 }
 
+/// Splits a command string into separate commands.
 pub fn split_commands(command: &str) -> Vec<String> {
     command
         .split("&&")

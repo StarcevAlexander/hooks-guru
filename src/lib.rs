@@ -1,8 +1,20 @@
+#![deny(missing_docs)]
+
+//! lint-staged-style pre-commit automation: TOML config with glob
+//! task groups, git staged-file plumbing with stashing and partial
+//! staging, command chunking, hook shims and a reporting runner.
+
+/// Config file discovery, hooks, options and task groups.
 pub mod config;
+/// Git repository queries and staging operations.
 pub mod git;
+/// Glob patterns for matching staged files.
 pub mod glob;
+/// Hook shim generation and installation.
 pub mod hooks;
+/// The hook runner and its reports.
 pub mod runner;
+/// Command parsing, chunking and execution.
 pub mod tasks;
 
 pub use config::{CONFIG_FILES, Config, ConfigError, Hook, HookOptions, TOOL_SECTION, TaskGroup};

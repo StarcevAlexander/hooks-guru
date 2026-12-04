@@ -3,11 +3,17 @@ use std::{fs, io};
 
 use crate::config::Config;
 use crate::git::GitRepo;
+/// //! Hook shim generation, installation and removal.
+
+use crate::tasks::io_error;
 use crate::tasks::io_error;
 
+/// The default core.hooksPath directory.
 pub const DEFAULT_HOOKS_DIR: &str = ".githooks";
+/// The git config key for the hooks path.
 pub const HOOKS_PATH_KEY: &str = "core.hooksPath";
 
+/// The shim script body for a hook.
 pub fn shim_contents(hook: &str, config: &Path, executable: &Path) -> String {
     format!(
         "#!/bin/sh\nexec {} run {} --config {} \"$@\"\n",
@@ -17,6 +23,7 @@ pub fn shim_contents(hook: &str, config: &Path, executable: &Path) -> String {
     )
 }
 
+/// Whether an existing shim was created by hooks-guru.
 pub fn is_managed(contents: &str, hook: &str, executable: &Path) -> bool {
     contents.starts_with(&format!(
         "#!/bin/sh\nexec {} run {} ",
@@ -25,10 +32,12 @@ pub fn is_managed(contents: &str, hook: &str, executable: &Path) -> bool {
     ))
 }
 
+/// The file path of a hook shim.
 pub fn shim_path(repo: &GitRepo, dir: &str, hook: &str) -> PathBuf {
     repo.top_level.join(dir).join(hook)
 }
 
+/// Writes shims for every configured hook and sets core.hooksPath.
 pub fn install(
     repo: &GitRepo,
     config: &Config,
@@ -60,6 +69,7 @@ pub fn install(
     Ok(installed)
 }
 
+/// Removes managed shims; returns their paths.
 pub fn uninstall(repo: &GitRepo, dir: &str, executable: &Path) -> io::Result<Vec<PathBuf>> {
     let root = repo.top_level.join(dir);
     let mut removed = Vec::new();

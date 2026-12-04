@@ -1,26 +1,39 @@
 use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+/// //! Git plumbing: staged files, stashing, patches and config keys.
+
+use std::process::{Command, Output, Stdio};
 use std::process::{Command, Output, Stdio};
 
+/// The message of the automatic backup stash.
 pub const STASH_MESSAGE: &str = "hooks-guru automatic backup";
 
+/// The name of the saved unstaged patch.
 const PATCH_FILE: &str = "hooks-guru_unstaged.patch";
+/// Diff status letters considered staged.
 const STAGED_STATUSES: &[u8] = b"AMDCRU";
 
+/// A staged file with its diff status letter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StagedFile {
+    /// The repository-relative path.
     pub path: PathBuf,
+    /// The diff status (A, C, M, R...).
     pub status: char,
 }
 
+/// A failed git invocation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GitError {
+    /// The git subcommand.
     pub command: String,
+    /// The stderr output.
     pub message: String,
 }
 
 impl GitError {
+    /// Builds the error.
     pub fn new(command: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             command: command.into(),
@@ -37,13 +50,17 @@ impl fmt::Display for GitError {
 
 impl std::error::Error for GitError {}
 
+/// A discovered repository: top level and git dir.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GitRepo {
+    /// The worktree root.
     pub top_level: PathBuf,
+    /// The .git directory.
     pub git_dir: PathBuf,
 }
 
 impl GitRepo {
+    /// Finds the enclosing repository.
     pub fn discover(cwd: &Path) -> Result<Self, GitError> {
         let args = [
             "rev-parse",
@@ -67,6 +84,7 @@ impl GitRepo {
         })
     }
 
+    /// The path of the saved unstaged patch.
     pub fn patch_path(&self) -> PathBuf {
         self.git_dir.join(PATCH_FILE)
     }
@@ -82,16 +100,19 @@ impl GitRepo {
         Ok(checked(output, args.join(" "))?.stdout)
     }
 
+    /// Runs a git command in the repo.
     pub fn git(&self, args: &[&str]) -> Result<String, GitError> {
         let output = self.git_bytes(args)?;
         Ok(String::from_utf8_lossy(&output).trim_end().to_string())
     }
 
+    /// Whether HEAD exists.
     pub fn has_initial_commit(&self) -> bool {
         self.git(&["rev-parse", "--verify", "--quiet", "HEAD"])
             .is_ok()
     }
 
+    /// Lists staged files with statuses and filters.
     pub fn staged_files(
         &self,
         diff: Option<&str>,
@@ -111,6 +132,7 @@ impl GitRepo {
         Ok(parse_staged(&output.stdout, &self.top_level))
     }
 
+    /// Files with both staged and unstaged changes.
     pub fn partially_staged_files(&self) -> Result<Vec<String>, GitError> {
         let output = self.git_bytes(&["status", "-z"])?;
         let tokens: Vec<&[u8]> = output
@@ -136,6 +158,7 @@ impl GitRepo {
         Ok(files)
     }
 
+    /// Saves unstaged changes of files as a patch.
     pub fn save_unstaged_patch(&self, files: &[String], output: &Path) -> Result<(), GitError> {
         let mut args: Vec<String> = [
             "diff",
@@ -163,10 +186,12 @@ impl GitRepo {
         Ok(())
     }
 
+    /// Force-checkouts files, discarding unstaged work.
     pub fn checkout_force(&self, files: &[String]) -> Result<(), GitError> {
         self.pathspec_command("checkout", &["--force"], files)
     }
 
+    /// Stages the files.
     pub fn add(&self, files: &[String]) -> Result<(), GitError> {
         self.pathspec_command("add", &[], files)
     }
@@ -200,6 +225,7 @@ impl GitRepo {
         Ok(())
     }
 
+    /// Applies a patch, optionally with 3-way merge.
     pub fn apply_patch(&self, patch: &Path, three_way: bool) -> Result<(), GitError> {
         let patch = patch.to_string_lossy().into_owned();
         let mut args = vec![
@@ -217,38 +243,45 @@ impl GitRepo {
         Ok(())
     }
 
+    /// Stashes everything; returns the commit hash.
     pub fn create_stash(&self) -> Result<Option<String>, GitError> {
         let hash = self.git(&["stash", "create"])?;
         Ok((!hash.is_empty()).then_some(hash))
     }
 
+    /// Stores a stash commit on the stash ref.
     pub fn store_stash(&self, hash: &str) -> Result<(), GitError> {
         self.git(&["stash", "store", "-m", STASH_MESSAGE, hash])?;
         Ok(())
     }
 
+    /// Finds the stash position of a hash.
     pub fn stash_index(&self, hash: &str) -> Result<Option<usize>, GitError> {
         let list = self.git(&["stash", "list", "--format=%H"])?;
         Ok(list.lines().position(|line| line.trim() == hash))
     }
 
+    /// Removes a stash entry.
     pub fn drop_stash(&self, index: usize) -> Result<(), GitError> {
         let stash = format!("stash@{{{index}}}");
         self.git(&["stash", "drop", "--quiet", &stash])?;
         Ok(())
     }
 
+    /// Restores a stash keeping the index.
     pub fn apply_stash(&self, index: usize) -> Result<(), GitError> {
         let stash = format!("stash@{{{index}}}");
         self.git(&["stash", "apply", "--quiet", "--index", &stash])?;
         Ok(())
     }
 
+    /// Resets the worktree to HEAD.
     pub fn reset_hard(&self) -> Result<(), GitError> {
         self.git(&["reset", "--hard", "HEAD"])?;
         Ok(())
     }
 
+    /// Reads a git config value.
     pub fn config_get(&self, key: &str) -> Result<Option<String>, GitError> {
         let args = ["config", "--get", key];
         let output = self
@@ -265,11 +298,13 @@ impl GitRepo {
         ))
     }
 
+    /// Writes a git config value.
     pub fn config_set(&self, key: &str, value: &str) -> Result<(), GitError> {
         self.git(&["config", key, value])?;
         Ok(())
     }
 
+    /// Removes a git config value.
     pub fn config_unset(&self, key: &str) -> Result<(), GitError> {
         let args = ["config", "--unset", key];
         let output = self

@@ -1,6 +1,6 @@
 [package]
 name = "hooks-guru"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "husky + lint-staged for Rust - install git hooks and run commands on staged files from a TOML config, with picomatch-compatible globs and a backup stash around partially staged files"
 license = "MIT OR Apache-2.0"
