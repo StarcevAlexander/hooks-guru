@@ -103,10 +103,8 @@ impl Class {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// Glob matching knobs.
-/// pub struct GlobOptions {
-    /// Match the pattern against the file name only.
-    pub match_base: bool,
 pub struct GlobOptions {
+    /// Match the pattern against the file name only.
     pub match_base: bool,
 }
 
