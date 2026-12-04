@@ -86,10 +86,8 @@ impl Default for HookOptions {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskGroup {
     /// The file pattern.
-    ///     pub pattern: String,
-    /// The commands to run on matches.
-    pub commands: Vec<String>,
     pub pattern: String,
+    /// The commands to run on matches.
     pub commands: Vec<String>,
 }
 
